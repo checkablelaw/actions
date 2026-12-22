@@ -1,0 +1,39 @@
+name: Submit a finding
+
+on:
+  push:
+    branches: [main]
+    paths: [submit-finding/**, .github/workflows/submit-finding.yml]
+  pull_request:
+    paths: [submit-finding/**, .github/workflows/submit-finding.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Against the stand-in intake
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the CLI at the commit the action installs
+        run: |
+          rev="$(sed -n 's/.*--rev \([0-9a-f]\{40\}\).*/\1/p' submit-finding/action.yml)"
+          test -n "$rev"
+          git init --quiet "$RUNNER_TEMP/cli"
+          git -C "$RUNNER_TEMP/cli" fetch --quiet --depth 1 https://github.com/checkablelaw/cli "$rev"
+          git -C "$RUNNER_TEMP/cli" checkout --quiet FETCH_HEAD
+          cp "$RUNNER_TEMP/cli/crates/checkable-cli/tests/intake/finding-submission.example.json" "$RUNNER_TEMP/example.json"
+      - id: action
+        uses: ./submit-finding
+        with:
+          submission: ${{ runner.temp }}/example.json
+      - name: Validated, not sent
+        env:
+          RESULT: ${{ steps.action.outputs.result }}
+        run: test "$RESULT" = valid
+      - name: Every route through submit.sh
+        run: CHECK="$RUNNER_TEMP/check/bin/check" CLI="$RUNNER_TEMP/cli" submit-finding/test.sh

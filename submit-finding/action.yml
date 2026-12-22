@@ -1,0 +1,37 @@
+name: Submit a finding
+description: Checks a private finding submission and, only when a person confirms it in a run by hand, sends it to the private intake. It logs one word, never the report or the receipt.
+inputs:
+  submission:
+    description: Path of the submission file, in a private repository
+    required: true
+  confirm:
+    description: The fingerprint 'check finding submit' showed the person who read the submission; empty only checks the form
+    default: ''
+  api-url:
+    description: The intake's address; needed to submit
+    default: ''
+  token:
+    description: A token with the scope submissions:write, from a secret; needed to submit
+    default: ''
+outputs:
+  result:
+    description: valid, received, or the code of the refusal
+    value: ${{ steps.submit.outputs.result }}
+runs:
+  using: composite
+  steps:
+    # Outside the checkout, so its rust-toolchain.toml can't choose the compiler.
+    - name: Install check at a fixed commit
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        cargo install --quiet --locked --root "$RUNNER_TEMP/check" \
+          --git https://github.com/checkablelaw/cli --rev f3ab0d19e84581572a6899e9a70c0c46b89548af checkable-cli
+    - id: submit
+      shell: bash
+      env:
+        SUBMISSION: ${{ inputs.submission }}
+        CONFIRM: ${{ inputs.confirm }}
+        CHECK_API_URL: ${{ inputs.api-url }}
+        CHECK_TOKEN: ${{ inputs.token }}
+      run: '"$GITHUB_ACTION_PATH/submit.sh"'

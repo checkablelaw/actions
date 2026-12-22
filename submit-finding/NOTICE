@@ -1,0 +1,7 @@
+Submit a finding
+Copyright 2026 The Checkable Law contributors
+
+Under the Apache License 2.0, in LICENSE.
+
+This action installs and runs check from https://github.com/checkablelaw/cli,
+under the Apache License 2.0, at the commit action.yml names.
