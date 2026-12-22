@@ -1,0 +1,46 @@
+name: Consumer
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vlrs-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: checkablelaw/vlrs
+          ref: e6760dd1965430d72f1f2dfca731c7c4b9f99e1d
+          path: fixture-vlrs
+          sparse-checkout: runs/ca
+          persist-credentials: false
+      - name: Make rows with a duplicate id
+        run: |
+          mkdir -p dup/results
+          cp fixture-vlrs/runs/ca/formalisation.json dup/
+          head -n 1 fixture-vlrs/runs/ca/results/faults.jsonl > dup/results/faults.jsonl
+          head -n 1 fixture-vlrs/runs/ca/results/faults.jsonl >> dup/results/faults.jsonl
+      - name: Correct rows pass with fail-on issues
+        uses: checkablelaw/actions/vlrs-check@509b61e44523bd5b9d5d9d3a3bde933aae1c0964
+        with:
+          path: fixture-vlrs/runs/ca
+          fail-on: issues
+      - name: Duplicate id fails with fail-on issues
+        id: dup
+        continue-on-error: true
+        uses: checkablelaw/actions/vlrs-check@509b61e44523bd5b9d5d9d3a3bde933aae1c0964
+        with:
+          path: dup
+          fail-on: issues
+      - name: Check that the duplicate id failed
+        env:
+          OUTCOME: ${{ steps.dup.outcome }}
+        run: test "$OUTCOME" = failure
+      - name: Duplicate id passes with the default fail-on
+        uses: checkablelaw/actions/vlrs-check@509b61e44523bd5b9d5d9d3a3bde933aae1c0964
+        with:
+          path: dup
