@@ -1,4 +1,4 @@
-<img src="art/header.webp" width="840" alt="Checkable Law Actions">
+<img src=".github/assets/header.webp" width="840" alt="Checkable Law Actions">
 
 # GitHub Actions
 
@@ -45,13 +45,13 @@ If an action passes where it should fail, or does more than its README says, rep
 
 ## Licence
 
-The actions are under the Apache License 2.0. See [the licence](LICENSE) and each action's NOTICE. [A separate notice](art/NOTICE.md) covers the names in `art`.
+The actions are under the Apache License 2.0. See [the licence](LICENSE) and each action's NOTICE. [A separate notice](.github/assets/NOTICE.md) covers the names in `.github/assets`.
 
 ## Part of Checkable Law
 
 VLRS check reads the format of VLRS. Checkable CLI compares citations with the publisher's text:
 
-<a href="https://github.com/checkablelaw/vlrs"><picture><source media="(prefers-color-scheme: dark)" srcset="art/wordmark-vlrs-dark.png"><img src="art/wordmark-vlrs-light.png" height="50" alt="VLRS"></picture></a>
-<a href="https://github.com/checkablelaw/cli"><picture><source media="(prefers-color-scheme: dark)" srcset="art/wordmark-cli-dark.png"><img src="art/wordmark-cli-light.png" height="50" alt="Checkable CLI"></picture></a>
+<a href="https://github.com/checkablelaw/vlrs"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/wordmark-vlrs-dark.png"><img src=".github/assets/wordmark-vlrs-light.png" height="50" alt="VLRS"></picture></a>
+<a href="https://github.com/checkablelaw/cli"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/wordmark-cli-dark.png"><img src=".github/assets/wordmark-cli-light.png" height="50" alt="Checkable CLI"></picture></a>
 
 [Read the guides](https://checkablelaw.org/docs) or see [all standards and tools](https://github.com/checkablelaw).
