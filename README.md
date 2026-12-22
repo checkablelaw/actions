@@ -8,7 +8,9 @@ GitHub Actions for projects that work with the open standards of [Checkable Law]
 |---|---|
 | [`vlrs-check`](vlrs-check/README.md) | Checks that a project's `formalisation.json` and fault rows match the format VLRS shares with other projects |
 
-The actions have no tagged release yet, so pin the full commit you want to use.
+Checkable Law is an alpha platform, and these actions are alpha software: their options and reports can change. They have no tagged release yet, so pin the full commit you want to use.
+
+The folder [`submit-finding`](submit-finding/README.md) holds an action that is still being tested, with made-up cases only. No public intake is open, so it isn't ready for use.
 
 ## Use VLRS check
 

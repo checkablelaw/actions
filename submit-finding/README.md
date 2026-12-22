@@ -1,6 +1,6 @@
 # Submit a finding
 
-This action checks the form of a private finding submission. It sends the submission to Checkable Law's private intake only when a person confirms it in a run by hand. It assigns no CLF ID and publishes nothing.
+This action checks the form of a private finding submission. It sends the submission to Checkable Law's private intake only in a run started with `workflow_dispatch` that gives the submission's fingerprint. It assigns no CLF ID and publishes nothing.
 
 **No public intake is open.** The 0.1 draft contract takes made-up law and made-up references only.
 

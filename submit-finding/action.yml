@@ -1,5 +1,5 @@
 name: Submit a finding
-description: Checks a private finding submission and, only when a person confirms it in a run by hand, sends it to the private intake. It logs one word, never the report or the receipt.
+description: Checks a private finding submission and, only in a run started with workflow_dispatch that gives its fingerprint, sends it to the private intake. It logs one word, never the report or the receipt.
 inputs:
   submission:
     description: Path of the submission file, in a private repository
