@@ -31,18 +31,7 @@ jobs:
 
 The job summary lists each check and the issues it found. With `fail-on: issues` the step fails when there is one. Without it, the step reports and passes. The check needs no token and opens no connection unless you set `feed: true`.
 
-[Its README](vlrs-check/README.md) lists every option, the limits and how to run it on your own machine. [The guide](https://checkablelaw.org/docs/vlrs-check) explains the report. It still shows the earlier address, `checkablelaw/vlrs-check`.
-
-## Move from checkablelaw/vlrs-check
-
-Change the address and the commit in your workflow:
-
-```diff
--      - uses: checkablelaw/vlrs-check@<the commit you pinned>
-+      - uses: checkablelaw/actions/vlrs-check@<full commit>
-```
-
-The options, their defaults, the report and the exit code are the same. A workflow that pins a commit of `checkablelaw/vlrs-check` keeps working.
+[Its README](vlrs-check/README.md) lists every option, the limits and how to run it on your own machine. [The guide](https://checkablelaw.org/docs/vlrs-check) explains the report.
 
 ## Contributing
 
