@@ -6,7 +6,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 intake="$CLI/crates/checkable-cli/tests/intake"
 example="$intake/finding-submission.example.json"
-print=sha256:824ffd182cd2567b7c66b25a4c7a59214dec5d0a14c0aa0dfbe220e846d49f96
+print=sha256:161bd162c6c80f6438e3b6ef0cfb27493c6fe734e05dfe1738f106587479ffd6
 work="$(mktemp -d)"
 
 python3 "$intake/server.py" >"$work/url" &

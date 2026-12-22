@@ -26,7 +26,7 @@ runs:
       working-directory: ${{ runner.temp }}
       run: |
         cargo install --quiet --locked --root "$RUNNER_TEMP/check" \
-          --git https://github.com/checkablelaw/cli --rev f3ab0d19e84581572a6899e9a70c0c46b89548af checkable-cli
+          --git https://github.com/checkablelaw/cli --rev 763477e5dd082aacb5ab5195e5689d09b6954bbe checkable-cli
     - id: submit
       shell: bash
       env:
