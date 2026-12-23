@@ -33,7 +33,7 @@ jobs:
 
 The job summary lists each check and the issues it found. With `fail-on: issues` the step fails when there is one. Without it, the step reports and passes. The check needs no token and opens no connection unless you set `feed: true`.
 
-[Its README](vlrs-check/README.md) lists every option, the limits and how to run it on your own machine. [The guide](https://checkablelaw.org/docs/vlrs-check) explains the report.
+[Its README](vlrs-check/README.md) lists every option, the limits and how to run it on your own machine. [The documentation](https://checkablelaw.org/docs) has a guide to adding it to your workflow.
 
 ## Contributing
 
