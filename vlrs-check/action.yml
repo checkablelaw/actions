@@ -15,7 +15,7 @@ inputs:
     default: ''
   feed-url:
     description: The https address of the feed index, read when feed is true
-    default: https://vlrs.org/feed/index.json
+    default: https://checkablelaw.org/standards/vlrs/feed/index.json
 runs:
   using: composite
   steps:

@@ -45,7 +45,7 @@ It reads only inside the folder you give. A folder or file that resolves outside
 
 ## The feed request
 
-With `feed: true` it makes one GET to the address in `feed-url`, by default `https://vlrs.org/feed/index.json`, and prints your entry. It reads only an https address and follows no redirect. The whole request, from name lookup to the last byte, stops after 20 seconds or 1,000,000 bytes. When it can't read the feed, the summary says why and the step's result doesn't change. The feed is off by default.
+With `feed: true` it makes one GET to the address in `feed-url`, by default `https://checkablelaw.org/standards/vlrs/feed/index.json`, and prints your entry. It reads only an https address and follows no redirect. The whole request, from name lookup to the last byte, stops after 20 seconds or 1,000,000 bytes. When it can't read the feed, the summary says why and the step's result doesn't change. The feed is off by default.
 
 ## Options
 
@@ -55,7 +55,7 @@ With `feed: true` it makes one GET to the address in `feed-url`, by default `htt
 | `fail-on` | `none` | `issues` fails the step when a row doesn't match the shape |
 | `feed` | `false` | `true` prints your feed entry |
 | `project` | | your feed id; empty finds it by repository name |
-| `feed-url` | `https://vlrs.org/feed/index.json` | another https address for the feed, such as a mirror |
+| `feed-url` | `https://checkablelaw.org/standards/vlrs/feed/index.json` | another https address for the feed, such as a mirror |
 
 ## Run it locally
 

@@ -42,7 +42,7 @@ FEED_BYTES = 1_000_000
 DEADLINE = 20
 # Tests add 'http' to reach a loopback server; no setting changes this.
 SCHEMES = ('https',)
-FEED_URL = 'https://vlrs.org/feed/index.json'
+FEED_URL = 'https://checkablelaw.org/standards/vlrs/feed/index.json'
 LABELS = (('consistent', 'consistent'), ('differs_on_date', 'differs on date'), ('undetermined', 'undetermined'))
 NOT_DONE = """### What this check does not do
 
