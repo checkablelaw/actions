@@ -25,14 +25,20 @@ jobs:
           head -n 1 fixture-vlrs/runs/ca/results/faults.jsonl > dup/results/faults.jsonl
           head -n 1 fixture-vlrs/runs/ca/results/faults.jsonl >> dup/results/faults.jsonl
       - name: Correct rows pass with fail-on issues
-        uses: checkablelaw/actions/vlrs-check@509b61e44523bd5b9d5d9d3a3bde933aae1c0964
+        uses: checkablelaw/actions/vlrs-check@ff0201b07a16f1bb3b0e25542743f0c02a50581a
         with:
           path: fixture-vlrs/runs/ca
           fail-on: issues
+      - name: Correct rows pass with the feed read from its default address
+        uses: checkablelaw/actions/vlrs-check@ff0201b07a16f1bb3b0e25542743f0c02a50581a
+        with:
+          path: fixture-vlrs/runs/ca
+          fail-on: issues
+          feed: true
       - name: Duplicate id fails with fail-on issues
         id: dup
         continue-on-error: true
-        uses: checkablelaw/actions/vlrs-check@509b61e44523bd5b9d5d9d3a3bde933aae1c0964
+        uses: checkablelaw/actions/vlrs-check@ff0201b07a16f1bb3b0e25542743f0c02a50581a
         with:
           path: dup
           fail-on: issues
@@ -41,6 +47,6 @@ jobs:
           OUTCOME: ${{ steps.dup.outcome }}
         run: test "$OUTCOME" = failure
       - name: Duplicate id passes with the default fail-on
-        uses: checkablelaw/actions/vlrs-check@509b61e44523bd5b9d5d9d3a3bde933aae1c0964
+        uses: checkablelaw/actions/vlrs-check@ff0201b07a16f1bb3b0e25542743f0c02a50581a
         with:
           path: dup
