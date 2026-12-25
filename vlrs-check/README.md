@@ -38,7 +38,7 @@ It reads only inside the folder you give. A folder or file that resolves outside
 
 ## What it does not do
 
-- It asks no register. The dated check runs elsewhere.
+- It asks no register, so it doesn't check a reference against the law of a given day.
 - It does not interpret law and is no legal review.
 - It does not change repository files; it writes the job summary.
 - It reads no token. From the environment it reads its own settings, and with `feed: true` the runner's proxy settings.
@@ -93,6 +93,6 @@ The maps shipped:
 
 Each map's `describes` says how it reads the project's columns and which rows its `where` keeps: the rows the project counts as faults.
 
-The rows come out undated. The adapter maps your columns; it does not date a reference against the law as it stood. The dated check runs elsewhere.
+The rows come out undated. The adapter maps your columns; it does not date a reference against the law as it stood.
 
 Under the Apache License 2.0, in `LICENSE`. Checkable Law is maintained by Steddle.
