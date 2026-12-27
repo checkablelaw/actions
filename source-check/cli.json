@@ -1,7 +1,7 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "sha256": {
-    "aarch64-unknown-linux-musl": "45f18bd2cab9b08e60ef3e6055a47ae7e3ec7c166c9d1b93751c84a60fd7505e",
-    "x86_64-unknown-linux-musl": "d33bc48e958a4726b9246e9b62e842f01024ce91a7b95094709b7a7aa99516ae"
+    "aarch64-unknown-linux-musl": "1f66d8a6c0a566a33278478328c1dae4fab13c53af0c54fba09e6ab28ff9565a",
+    "x86_64-unknown-linux-musl": "62ab791f5586c16b3d70f49f17810d32e89a0c663cba7151a4427f6ac6c9cc56"
   }
 }
