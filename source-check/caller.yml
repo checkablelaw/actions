@@ -1,0 +1,10 @@
+name: Source check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checkable-law:
+    uses: checkablelaw/actions/.github/workflows/source-check.yml@<full commit>

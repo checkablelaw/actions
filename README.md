@@ -7,6 +7,7 @@ GitHub Actions for projects that work with the open standards of [Checkable Law]
 | Action | What it does |
 |---|---|
 | [`vlrs-check`](vlrs-check/README.md) | Checks that a project's `formalisation.json` and fault rows match the format VLRS shares with other projects |
+| [`source-check`](source-check/README.md) | Builds every package of one commit of a Source, with the source-core that its `Source.lock` names. It's a reusable workflow |
 
 Checkable Law is an alpha platform, and these actions are alpha software: their options and reports can change. They have no tagged release yet, so pin the full commit you want to use.
 

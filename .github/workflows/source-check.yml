@@ -1,0 +1,87 @@
+name: Source check
+
+# Called by a Source. The Registry recognises a run by the commit of this file, so this file also fixes which
+# source-cores are approved.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Source check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Know which check this is
+        env:
+          REPOSITORY: ${{ job.workflow_repository }}
+          SHA: ${{ job.workflow_sha }}
+        run: |
+          if [[ "$REPOSITORY" != checkablelaw/actions || ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Source check::GitHub doesn't say which commit of checkablelaw/actions this is"
+            exit 1
+          fi
+      - name: Get this check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: check
+          persist-credentials: false
+      # In a folder of its own, so that cargo and rustup never read a setting from it.
+      - name: Get the Source at the commit of this run
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+        run: check/source-check/get.sh source
+      - name: Read which source-core the Source uses
+        id: core
+        env:
+          COMMIT: ${{ github.sha }}
+        run: |
+          check/source-check/core.sh source "$COMMIT" > core || { cat core; exit 1; }
+          cat core >> "$GITHUB_OUTPUT"
+      - name: Get that source-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: checkablelaw/source-template
+          ref: ${{ steps.core.outputs.commit }}
+          path: core-source
+          persist-credentials: false
+      - name: Build that source-core
+        env:
+          VERSION: ${{ steps.core.outputs.version }}
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --target x86_64-unknown-linux-musl
+          binary="$(check/source-check/build.sh core-source)"
+          mkdir release
+          cp "check/source-check/cores/$VERSION.lock" release/Source.lock
+          cp "$binary" "release/source-core-$VERSION-x86_64-unknown-linux-musl"
+          echo "Built with $(rustc +1.88.0 --version)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Get the command line tool
+        run: check/source-check/cli.sh check-tool
+      - name: Check every package of the Source
+        id: check
+        env:
+          COMMIT: ${{ github.sha }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: |
+          mkdir results
+          code=0
+          check/source-check/check.sh check-tool release source "$COMMIT" results || code=$?
+          # A workspace that failed also has a result, with a name that nothing takes for a pass.
+          for file in results/*.json; do
+            [ ! -e "$file" ] || echo "artifact=$(basename "$file" .json)" >> "$GITHUB_OUTPUT"
+          done
+          exit "$code"
+      - name: Keep the result
+        if: ${{ !cancelled() && steps.check.outputs.artifact != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ steps.check.outputs.artifact }}
+          path: results/*.json
+          if-no-files-found: error
+          overwrite: true

@@ -1,0 +1,50 @@
+name: Source check tests
+
+on:
+  push:
+    branches: [main]
+    paths: [source-check/**, .github/workflows/source-check.yml, .github/workflows/source-check-test.yml]
+  pull_request:
+    paths: [source-check/**, .github/workflows/source-check.yml, .github/workflows/source-check-test.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Good, bad and hostile Sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: check
+          persist-credentials: false
+      - name: Read the newest approved source-core
+        id: core
+        run: |
+          # `~` sorts before nothing, so 0.18.0-trial.6 comes before 0.18.0.
+          lock="$(find check/source-check/cores -name '*.lock' | sed 's/\.lock$//; s/-trial/~trial/' | sort -V | tail -n 1 | sed 's/~trial/-trial/').lock"
+          echo "lock=$lock" >> "$GITHUB_OUTPUT"
+          grep -E '^commit = "[0-9a-f]{40}"$' "$lock" | sed 's/ = "/=/; s/"$//' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: checkablelaw/source-template
+          ref: ${{ steps.core.outputs.commit }}
+          path: core-source
+          persist-credentials: false
+      - name: Every case, with the binary that the lock names
+        env:
+          LOCK: ${{ steps.core.outputs.lock }}
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal --target x86_64-unknown-linux-musl
+          # `check source build` asks for 1.88, which rustup keeps apart from 1.88.0.
+          rustup toolchain install 1.88 --profile minimal
+          binary="$(check/source-check/build.sh core-source)"
+          mkdir release
+          cp "$LOCK" release/Source.lock
+          cp "$binary" "release/source-core-$(basename "$LOCK" .lock)-x86_64-unknown-linux-musl"
+          check/source-check/cli.sh check-tool
+          [ "$(./check-tool --version)" = "check $(jq -r .version check/source-check/cli.json)" ] ||
+            { echo "::error::The CLI isn't the version in cli.json"; exit 1; }
+          check/source-check/test.sh check-tool release core-source

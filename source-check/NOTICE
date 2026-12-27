@@ -1,0 +1,9 @@
+Source check
+Copyright 2026 The Checkable Law contributors
+
+Under the Apache License 2.0, in LICENSE.
+
+This check builds and runs the validator in rust/ of
+https://github.com/checkablelaw/source-template, under the Apache License 2.0,
+at the commit that the Source's Source.lock names. It downloads the command line
+tool of https://github.com/checkablelaw/cli that cli.json names.
