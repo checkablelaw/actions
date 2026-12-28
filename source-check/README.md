@@ -102,7 +102,15 @@ For `first_day_not_compared_with_the_file`, check the start of each listed editi
 
 ## How the Registry recognises a run
 
-The workflow builds every member of a workspace. The Registry candidate accepts only single-package repositories on [workflow 8316955](https://github.com/checkablelaw/actions/commit/831695535aadfc1844d81acb3bb0e0922fe892fc) with source-core 0.19.0 (`8f621af`). It doesn't accept this trial or workspace evidence. A green run alone doesn't register a Source.
+The workflow builds every member of a workspace. Which runs count depends on the Registry you ask. The staging configuration at app commit `3653e95` lists these pairs. This trial is not enabled in production.
+
+| Workflow | source-core | Workspace accepted by this Registry? |
+|---|---|---|
+| [`8316955`](https://github.com/checkablelaw/actions/commit/831695535aadfc1844d81acb3bb0e0922fe892fc) | 0.19.0 (`8f621af`) | no |
+| [`af2d12c`](https://github.com/checkablelaw/actions/commit/af2d12c45fadf68479e7c982e65465cf68dc7f1d) | 0.20.0-datasets.4 (`4787f08`) | no |
+| [`bb88f96`](https://github.com/checkablelaw/actions/commit/bb88f96a3a85c5c8cc0f559b3ac22f5442948e7b) | 0.20.0-article-span.2 (`0fc2159`) | yes |
+
+A run with another pair doesn't count there, such as `bb88f96` with 0.20.0-datasets.4, even though this workflow builds it. Keep the listed workflow pin when only this README changes. A green run alone doesn't register a Source.
 
 For commit `C` of a repository, the evidence must meet these conditions:
 
@@ -114,7 +122,7 @@ For commit `C` of a repository, the evidence must meet these conditions:
 
 For a package declared directly in the root, the SHA-256 in that name is the one of the released `source.json`.
 
-For future workspace support, the workflow records the following evidence:
+For a workspace, the workflow records the following evidence:
 
 1. The SHA-256 in the name is the one of the JSON file in the artifact.
 2. `result` is `passed`. `source`, `core` and `workflow` are those of `C`, `Source.lock` at `C` and `S`, and `run` is this very run and attempt.
