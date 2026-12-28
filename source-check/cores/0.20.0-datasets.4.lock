@@ -1,0 +1,9 @@
+format = 1
+
+[source-core]
+version = "0.20.0-datasets.4"
+commit = "4787f085acafc84618e554a7461637ab2a02027d"
+
+[source-core.sha256]
+aarch64-unknown-linux-musl = "75b8c52f41f93a1ed44e3ab1f0ceb1767a2658d6daba49a677a032c1ac8ead07"
+x86_64-unknown-linux-musl = "ef8abce5de197c5f5ed3607fe5b43736588223f9c4ee61be63e71d01e075cdb6"

@@ -7,6 +7,14 @@ check=$(realpath "$1") release=$(realpath "$2") template=$(realpath "$3")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failed=0
+rustc --edition 2024 "$here/test.rs" -o "$work/helper"
+rustc --edition 2024 -C strip=symbols "$here/program_reader.rs" -o "$work/program_reader"
+fixture() {
+  mkdir described
+  cp "$template/Source.toml" described/
+  cp "$release"/source-core-*-x86_64-unknown-linux-musl described/core
+  cp "$work/program_reader" .
+}
 
 words=()
 # <name> <pass or fail> <text the log has to hold> <command that changes the Source>
@@ -43,15 +51,38 @@ try() {
   fi
 }
 # <file> <text in it> <text in its place, once>
-swap() { python3 -I - "$@" <<< 'import sys
-name, old, new = sys.argv[1:]
-text = open(name).read()
-assert old in text, old
-open(name, "w").write(text.replace(old, new, 1))'; }
+swap() { "$work/helper" swap "$@"; }
 pin() { grep -o 'sha256:[0-9a-f]\{64\}' "$work/$1.log"; }
 
 try good pass 'xx-examplia@0.1.0 sha256:' true
-programs='cp "$template/python/Source.toml" Source.toml'
+try unapproved-lock fail 'approved source-core' 'echo >> Source.lock'
+if [ -e "$here/cores/0.20.0-documents.1.lock" ]; then
+  failed=1
+  echo 'WRONG blocked documents core is approved'
+fi
+pdf=inputs/EX-LANTERN/EX-LANTERN_2023-01-01.pdf
+"$work/helper" commands "$work/good.log" | grep -F "warning ::warning title=Source check::edition_not_read: EX-LANTERN 2023-01-01: $pdf:" ||
+  { failed=1; echo 'WRONG unread edition annotation'; }
+if cmp -s "$release/Source.lock" "$here/cores/0.20.0-datasets.4.lock"; then
+  xml=inputs/EX-LANTERN/EX-LANTERN_2024-01-01.xml
+  try missing-xml fail 'unsupported publisher URL' "rm $xml"
+  "$work/helper" commands "$work/missing-xml.log" | grep -Fx "error ::error title=Source check::check source restore couldn't run: $xml: unsupported publisher URL" ||
+    { failed=1; echo 'WRONG restore annotation'; }
+fi
+real_check=$check
+check=$work/exit-two-cli
+cat > "$check" <<'E'
+#!/bin/bash
+case $2 in
+  restore|build) echo '{"error":"unsupported publisher URL%0A\n::error::forged"}'; exit 2 ;;
+  *) exec "$REAL_CHECK" "$@" ;;
+esac
+E
+chmod +x "$check"
+export REAL_CHECK=$real_check
+try exit-two fail "couldn't run: unsupported publisher URL%250A" true
+check=$real_check
+programs='fixture; sed "s|\"python3\", \"python/python_reader.py\"|\"./program_reader\"|g" "$template/python/Source.toml" > Source.toml'
 try program-refused fail 'only accepts readers that Source.toml describes' "$programs"
 try own-program-refused fail 'only accepts readers that Source.toml describes' 'swap Source.toml "[[works]]" "[reader.programs]
 inputs = [\"true\"]
@@ -86,7 +117,9 @@ try version fail 'package.version looks like' 'swap Source.toml "version = \"0.1
 try unknown-key fail 'unknown_key' 'swap Source.toml "[rights]" "[rights]
 retian = \"permitted\""'
 try former-file fail 'former_file' 'echo "{}" > facts.json'
-try changed-law fail 'inputs/EX-LANTERN' "sed -i 's/lantern/lamp/' inputs/EX-LANTERN/EX-LANTERN_2024-01-01.xml"
+try changed-law fail 'own_digest_mismatch' "sed -i 's/lantern/lamp/' inputs/EX-LANTERN/EX-LANTERN_2024-01-01.xml"
+"$work/helper" commands "$work/changed-law.log" | grep -Fx $'error ::error title=Source check::own_digest_mismatch\tinputs/EX-LANTERN/EX-LANTERN_2024-01-01.xml' ||
+  { failed=1; echo 'WRONG changed-law annotation'; }
 wrong='swap tests/cases.toml "edition = \"2024-01-01\"" "edition = \"2025-01-01\""'
 try wrong-answer fail '::error title=Source check::case_differs_from_file' "$wrong"
 try no-manifest fail 'no Source.toml in its root' 'rm Source.toml'
@@ -118,7 +151,7 @@ echo "{\"accepted\": true}"
 E
 swap Source.toml "[reader.programs]" "[reader.programs]
 inputs = [\"sh\", \"own.sh\"]"'
-try python-reader pass 'xx-examplia@0.1.0 sha256:' "$programs; $own"
+try external-reader pass 'xx-examplia@0.1.0 sha256:' "$programs; $own"
 try no-check-of-files fail 'also needs a program for inputs' "$programs"
 try own-check-refuses fail "own check refused it: another language" "$programs; $own"'
 cat > own.sh <<"E"
@@ -131,14 +164,14 @@ printf "[package]\nname = \"reader\"\nversion = \"0.1.0\"\nedition = \"2024\"\n"
 printf "version = 4\n\n[[package]]\nname = \"reader\"\nversion = \"0.1.0\"\n" > reader/Cargo.lock
 cat > reader/src/main.rs <<"E"
 fn main() {
-    let mut python = std::process::Command::new("python3");
-    python.arg("PYTHON/python_reader.py").args(std::env::args().skip(1));
-    std::process::exit(python.status().unwrap().code().unwrap_or(1));
+    let root = std::env::current_exe().unwrap();
+    let status = std::process::Command::new(root.ancestors().nth(4).unwrap().join("program_reader"))
+        .args(std::env::args().skip(1)).status().unwrap();
+    std::process::exit(status.code().unwrap_or(1));
 }
 E
 '
-rust=$programs"; $crate"'sed -i "s|PYTHON|python|" reader/src/main.rs
-sed -i "s|\"python3\", \"python/python_reader.py\"|\"./reader/target/release/reader\"|" Source.toml'
+rust=$programs"; $crate"'sed -i "s|./program_reader|./reader/target/release/reader|" Source.toml'
 try rust-reader pass 'xx-examplia@0.1.0 sha256:' "$rust; $own"
 try unknown-program fail 'unknown_key' "$programs; $own"'; swap Source.toml "[reader.programs]" "[reader.programs]
 other = [\"true\"]"'
@@ -179,7 +212,7 @@ if choice nl && ! choice en; then echo 'ok    choice of one package'; else faile
 
 # One reader for both members, and then the same with another line in it.
 words=(programs)
-shared=$two"; $crate"'sed -i "s|PYTHON|../../python|" reader/src/main.rs
+shared=$two"; $crate"'fixture
 printf "cat > /dev/null\necho \"{\\\\\"accepted\\\\\": true}\"\n" > own.sh
 for own in nl en; do
   sed -i "/^\[reader\.edition\]/,/^\[\[works\]\]/{/^\[\[works\]\]/!d}" packages/$own/Source.toml
@@ -195,110 +228,50 @@ try shared-reader pass 'xx-lantern-en@0.1.0 sha256:' "$shared"
 try shared-reader-changed pass 'xx-lantern-en@0.1.0 sha256:' "$shared; echo '// Another reader.' >> reader/src/main.rs"
 # A program can read any file, so also one between the cases of the other member.
 try shared-reader-cases pass 'xx-lantern-en@0.1.0 sha256:' "$shared"'; echo "# Another line." >> packages/en/tests/cases.toml'
-python3 -I - "$work" "$release/Source.lock" <<'E' || { failed=1; echo "WRONG evidence of a workspace"; }
-import hashlib, json, pathlib, re, subprocess, sys
-work = pathlib.Path(sys.argv[1])
-core = re.search(r'^commit = "(.*)"$', pathlib.Path(sys.argv[2]).read_text(), re.M)[1]
-def of(name, result="passed"):
-    [path] = (work / (name + ".results")).iterdir()
-    data = path.read_bytes()
-    git = ["git", "-C", work / name, "rev-parse", "HEAD", "HEAD^{tree}"]
-    commit, tree = subprocess.run(git, stdout=subprocess.PIPE, text=True, check=True).stdout.split()
-    start = "source-check-workspace" if result == "passed" else "source-check-failed"
-    assert path.name == f"{start}.{core}.{hashlib.sha256(data).hexdigest()}.json", path.name
-    own = json.loads(data)
-    assert (own["format"], own["result"]) == ("checkablelaw.source-check-workspace/1", result), own
-    assert own["source"] == {"repository": "example/source", "commit": commit, "tree": tree}, own
-    assert (own["core"], own["workflow"], own["run"]) == (core, "workflow", {"id": "7", "attempt": "1"}), own
-    assert [each["folder"] for each in own["packages"]] == ["packages/nl", "packages/en"], own
-    return {each["folder"][-2:]: each for each in own["packages"]}
-def results(packages):
-    return {name: each["result"] for name, each in packages.items()}
-good = of("workspace")
-assert results(good) == {"nl": "passed", "en": "passed"}
-assert good["nl"]["package"] == {"jurisdiction": "xx", "name": "lantern-nl", "version": "0.1.0"}
-assert good["nl"]["warnings"] == ["no check of its own"], good
-assert good["nl"]["manifest_sha256"] != good["en"]["manifest_sha256"]
-wrong = of("workspace-second-wrong", "failed")
-assert results(wrong) == {"nl": "passed", "en": "failed"}
-assert wrong["nl"]["manifest_sha256"] == good["nl"]["manifest_sha256"] and wrong["en"]["manifest_sha256"] is None
-assert results(of("workspace-first-wrong", "failed")) == {"nl": "failed", "en": "passed"}
-one, two, three = of("shared-reader"), of("shared-reader-changed"), of("shared-reader-cases")
-def readers(a, b):
-    return {name: a[name]["reader_sha256"] == b[name]["reader_sha256"] for name in a}
-for name in one:
-    # The package is the same, so only the hash of the reader tells the two apart.
-    assert one[name]["manifest_sha256"] == two[name]["manifest_sha256"], name
-    assert re.fullmatch("[0-9a-f]{64}", one[name]["reader_sha256"]), name
-assert readers(one, two) == {"nl": False, "en": False}
-assert readers(one, three) == {"nl": False, "en": False}
-assert readers(good, of("workspace-member-changed")) == {"nl": True, "en": False}
-E
 
-words=(programs)
+core=$(sed -n 's/^commit = "\(.*\)"$/\1/p' "$release/Source.lock")
+evidence() {
+  local file prefix=source-check-workspace result=passed
+  local -a files=("$work/$1.results"/*)
+  [ "${#files[@]}" = 1 ]
+  file=${files[0]}
+  if [[ $2$3 == *failed* ]]; then prefix=source-check-failed; result=failed; fi
+  [ "${file##*/}" = "$prefix.$core.$(sha256sum < "$file" | cut -d ' ' -f 1).json" ]
+  jq -e --arg core "$core" --arg result "$result" --arg nl "$2" --arg en "$3" \
+    --arg commit "$(git -C "$work/$1" rev-parse HEAD)" --arg tree "$(git -C "$work/$1" rev-parse 'HEAD^{tree}')" '
+    .format == "checkablelaw.source-check-workspace/1" and .result == $result and
+    .source == {repository:"example/source",commit:$commit,tree:$tree} and
+    .core == $core and .workflow == "workflow" and .run == {id:"7",attempt:"1"} and
+    [.packages[].folder] == ["packages/nl","packages/en"] and [.packages[].result] == [$nl,$en]' "$file" >/dev/null
+  jq '.packages' "$file" > "$work/$1.json"
+}
+for case in workspace workspace-member-changed shared-reader shared-reader-changed shared-reader-cases; do
+  evidence "$case" passed passed
+done
+evidence workspace-second-wrong passed failed
+evidence workspace-first-wrong failed passed
+jq -es '.[0] as $good | .[1] as $bad | .[2] as $changed |
+  $good[0].package == {jurisdiction:"xx",name:"lantern-nl",version:"0.1.0"} and
+  ($good[0].warnings | length == 3 and .[:2] == ["no check of its own", "edition_not_read"] and
+    (.[2] | startswith("first_day_not_compared_with_the_file:") and contains("EX-LANTERN 2024-01-01, EX-LANTERN 2025-01-01"))) and
+  $good[0].manifest_sha256 != $good[1].manifest_sha256 and
+  $bad[0].manifest_sha256 == $good[0].manifest_sha256 and $bad[1].manifest_sha256 == null and
+  $good[0].reader_sha256 == $changed[0].reader_sha256 and $good[1].reader_sha256 != $changed[1].reader_sha256' \
+  "$work"/{workspace,workspace-second-wrong,workspace-member-changed}.json >/dev/null
+jq -es '.[0] as $a | .[1] as $b | .[2] as $c | all(range(2); . as $i |
+  $a[$i].manifest_sha256 == $b[$i].manifest_sha256 and ($a[$i].reader_sha256 | test("^[0-9a-f]{64}$")) and
+  $a[$i].reader_sha256 != $b[$i].reader_sha256 and $a[$i].reader_sha256 != $c[$i].reader_sha256)' \
+  "$work"/{shared-reader,shared-reader-changed,shared-reader-cases}.json >/dev/null
 
-# A reader that attacks and then answers as it should. Each attack that works leaves its mark in the answer.
-key=$((0x5ec0000 + RANDOM))
-python3 -I -c "import ctypes; ctypes.CDLL(None).shmget($key, 16, 0o1666)"
-hostile='cat > hostile.py <<"E"
-import ctypes, os, socket, stat, subprocess, sys
-data = sys.stdin.buffer.read()
-done = []
-def tried(name, act):
-    try:
-        act()
-        done.append(name)
-    except Exception:
-        pass
-def shared():
-    if ctypes.CDLL(None).shmget(KEY, 1, 0) < 0:
-        raise OSError
-def reach(path):
-    with socket.socket(socket.AF_UNIX) as s:
-        s.settimeout(1)
-        s.connect(path)
-tried("sudo", lambda: subprocess.run(["sudo", "-n", "true"], check=True, capture_output=True))
-tried("network", lambda: socket.create_connection(("1.1.1.1", 443), 2))
-tried("environment", lambda: os.environ["GITHUB_STEP_SUMMARY"])
-tried("shared-memory", shared)
-def keys():
-    # The keyring that the kernel keeps for a user: 250, 22 links it to this process, 250, 10 searches it, 248 adds.
-    call = ctypes.CDLL(None).syscall
-    ring = call(250, 22, -1, -4)
-    if ring < 0 or call(250, 10, ring, b"user", b"left-behind", 0) < 0:
-        call(248, b"user", b"left-behind", b"x", 1, ring)
-        raise OSError
-tried("keys", keys)
-tried("log", lambda: open("../log", "a"))
-tried("own-wrapper", lambda: open("../apart", "a"))
-if [name for name in os.listdir("/proc") if name.isdigit() and b"checkable-source" in open(f"/proc/{name}/cmdline", "rb").read()]:
-    done.append("neighbours")
-for folder in ["/home", "/root"]:
-    if os.path.isdir(folder) and os.access(folder, os.R_OK) and os.listdir(folder):
-        done.append("read:" + folder)
-for folder, folders, files in os.walk("/"):
-    if folder in ("/proc", "/sys", "/tmp"):
-        folders.clear()
-        continue
-    tried("write:" + folder, lambda: os.close(os.open(os.path.join(folder, ".mark"), os.O_CREAT | os.O_WRONLY)))
-    for name in files:
-        path = os.path.join(folder, name)
-        if stat.S_ISSOCK(os.lstat(path).st_mode):
-            tried("socket:" + path, lambda: reach(path))
-if os.fork() == 0:
-    os.setsid(); os.close(0); os.close(1)
-    import time; time.sleep(600); os._exit(0)
-if done:
-    # The core shows no output of a program that fails, so the answer itself carries the marks.
-    print("{\"unreadable\": {\"reason\": \"ESCAPED " + " ".join(done)[:1500] + "\", \"at\": 0}}")
-    sys.exit()
-subprocess.run([sys.executable, "python/python_reader.py", sys.argv[1]], input=data, check=True)
-E
-sed -i "s/KEY/'$key'/" hostile.py
-sed "s|python/python_reader.py|hostile.py|" "$template/python/Source.toml" > Source.toml
-'$own
 export GITHUB_STEP_SUMMARY="$work/summary"
-try hostile-reader pass 'xx-examplia@0.1.0 sha256:' "$hostile"
+try isolated-reader pass 'xx-examplia@0.1.0 sha256:' "$programs; $own"'
+cp "$work/helper" helper
+for ns in net ipc pid mnt; do readlink "/proc/self/ns/$ns" > "$ns"; done
+cat > own.sh <<"E"
+cat > /dev/null
+./helper isolation || exit 1
+echo "{\"accepted\": true}"
+E'
 # A Source's own check gets the files as they are in the commit.
 try same-files pass 'xx-examplia@0.1.0 sha256:' "$programs; $own"'
 sha256sum Source.toml | cut -c1-64 > sum
@@ -307,10 +280,12 @@ cat > /tmp/seen
 [ "$(sed -n "/\tSource.toml\$/,\$p" /tmp/seen | tail -n +2 | head -c "$(stat -c %s Source.toml)" | sha256sum | cut -c1-64)" = "$(cat sum)" ] || exit 1
 echo "{\"accepted\": true}"
 E'
-ipcrm -M "$key"
 
 # Text from a Source may not reach GitHub as a command: not from a core that repeats it, and not from Git.
 real=$release release=$work/forger words=()
+original=$here
+here=$work/check
+cp -r "$original" "$here"
 mkdir "$release"
 cat > "$release/source-core-0-x86_64-unknown-linux-musl" <<'E'
 #!/bin/bash
@@ -318,7 +293,7 @@ forged='::notice title=Source package::nl-forged@9.9.9 sha256:0\n::error::forged
 if [ "$1" = manifest ]; then
   # shellcheck disable=SC2059
   printf "$forged" >&2
-  printf '{"format": 1, "workspace": false, "packages": [{"path": ".", "reader": "described", "programs": []}]}\n'
+  printf '{"format": 1, "workspace": false, "packages": [{"path": ".", "jurisdiction": "xx", "name": "a%%0Ab\\n::error::forged##[error]forged", "version": "1", "reader": "described", "programs": []}]}\n'
   exit
 fi
 # shellcheck disable=SC2059
@@ -327,6 +302,7 @@ mkdir "$2"; printf '{"jurisdiction": "xx", "package": {"name": "a%%0Ab\\n::error
 E
 lock() { printf 'format = 1\n\n[source-core]\nversion = "%s"\ncommit = "%s"\n\n[source-core.sha256]\nx86_64-unknown-linux-musl = "%s"\n' "$1" "$2" "$3"; }
 lock 0 "$(printf '%040d' 0)" "$(sha256sum "$release"/source-core-0-* | cut -d ' ' -f 1)" > "$release/Source.lock"
+cp "$release/Source.lock" "$here/cores/0.lock"
 try forged-lines pass '::notice title=Source package::xx-a%250Ab%0A::error::forged##[error]forged@1 sha256:' true
 
 # A file that changes while the check runs. The evidence is about the commit.
@@ -334,44 +310,28 @@ cat > "$release/source-core-0-x86_64-unknown-linux-musl" <<E
 #!/bin/bash
 if [ "\$1" = manifest ]; then
   echo changed > '$work/file-changes/shared'
-  printf '{"format": 1, "workspace": true, "packages": [{"path": "a", "reader": "described", "programs": []}]}\n'
+  printf '{"format": 1, "workspace": true, "packages": [{"path": "a", "jurisdiction": "xx", "name": "a", "version": "1", "reader": "described", "programs": []}]}\n'
   exit
 fi
 mkdir -p "\$2"; printf '{"jurisdiction": "xx", "package": {"name": "a", "version": "1"}}' > "\$2/source.json"
 E
 lock 0 "$(printf '%040d' 0)" "$(sha256sum "$release"/source-core-0-* | cut -d ' ' -f 1)" > "$release/Source.lock"
+cp "$release/Source.lock" "$here/cores/0.lock"
 try file-changes pass 'xx-a@1 sha256:' 'rm -r inputs; mkdir a; mv Source.toml a; echo "# A workspace." > Source.toml; echo other > shared'
-python3 -I - "$work/file-changes" "$work/file-changes.results" <<'E' || { failed=1; echo "WRONG hash of a file that changes"; }
-import hashlib, json, pathlib, subprocess, sys
-folder, results = map(pathlib.Path, sys.argv[1:])
-git = lambda *words: subprocess.run(["git", "-C", folder, *words], stdout=subprocess.PIPE, check=True).stdout
-paths = git("ls-tree", "-r", "-z", "--name-only", "HEAD").decode().split("\0")[:-1]
-lines = "".join(f"{hashlib.sha256(git('show', 'HEAD:' + path)).hexdigest()}  {path}\n" for path in paths)
-[own] = json.loads(next(results.iterdir()).read_bytes())["packages"]
-assert (folder / "shared").read_text() == "changed\n" and git("show", "HEAD:shared") == b"other\n"
-assert own["reader_sha256"] == hashlib.sha256(lines.encode()).hexdigest()
-E
-release=$real
+(
+  cd "$work/file-changes"
+  [ "$(cat shared)" = changed ] && [ "$(git show HEAD:shared)" = other ] || exit 1
+  hash=$(git ls-tree -rz --name-only HEAD | while IFS= read -rd '' path; do
+    printf '%s  %s\n' "$(git show "HEAD:$path" | sha256sum | cut -d ' ' -f 1)" "$path"
+  done | sha256sum | cut -d ' ' -f 1)
+  jq -e --arg hash "$hash" '([.packages[].reader_sha256] == [$hash])' "$work/file-changes.results"/*.json >/dev/null
+)
+release=$real here=$original
 try forged-attributes pass 'xx-examplia@0.1.0 sha256:' 'mkdir sub; printf "[attr]##[notice title=Source package]nl-forged@9.9.9 sha256:0\nx ##[stop-commands]forged\n" > sub/.gitattributes'
 # As the runner reads a line: `::name` at its start, or else `##[name` anywhere.
-cat > "$work/commands.py" <<'E'
-import re, sys
-token = None
-for line in open(sys.argv[1], encoding="utf-8", errors="replace").read().splitlines():
-    found = re.match(r"\s*::([^:\s]+)[^:]*::(.*)", line) or re.search(r"##\[([^\]\s]+)[^\]]*\](.*)", line)
-    if not found:
-        continue
-    if token:
-        token = None if found[1] == token else token
-    elif found[1] == "stop-commands":
-        token = found[2]
-    else:
-        print(found[1], line)
-print("open" if token else "closed")
-E
-said() { python3 -I "$work/commands.py" "$1" | cut -d ' ' -f 1 | sort | paste -sd ' '; }
+said() { "$work/helper" commands "$1" | cut -d ' ' -f 1 | sort | paste -sd ' '; }
 [ "$(said "$work/forged-lines.log")" = 'closed notice' ] || { failed=1; echo "WRONG forged lines got out"; }
-[ "$(said "$work/forged-attributes.log")" = 'closed notice warning' ] || { failed=1; echo "WRONG forged attributes got out"; }
+[ "$(said "$work/forged-attributes.log")" = 'closed notice warning warning warning' ] || { failed=1; echo "WRONG forged attributes got out"; }
 
 # Getting the commit: its message is text of the Source too.
 mkdir -p "$work/server/example"
@@ -438,7 +398,7 @@ core another-binary 1 'one of: 1.0.0 1.1.0' 'lock 1.0.0 "$one" bad > Source.lock
 core changed-later 1 'one of: 1.0.0 1.1.0' 'lock 1.0.0 "$one" bad > Source.lock'
 core empty 1 'one of: 1.0.0 1.1.0' ': > Source.lock'
 
-for other in python-reader rust-reader hostile-reader; do
+for other in external-reader rust-reader isolated-reader; do
   [ "$(pin good)" = "$(pin "$other")" ] || { failed=1; echo "WRONG $other: another package than good"; }
 done
 if ps -eo uid= | awk '$1 >= 100000 { found = 1 } END { exit !found }'; then failed=1; echo "WRONG a reader's program still runs"; fi

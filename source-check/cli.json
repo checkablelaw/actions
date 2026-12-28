@@ -1,7 +1,8 @@
 {
-  "version": "0.3.0",
+  "version": "0.5.0-datasets.2",
+  "commit": "99ffc60ff7c86592a9f8ef568bd64ba4214c41e0",
   "sha256": {
-    "aarch64-unknown-linux-musl": "1f66d8a6c0a566a33278478328c1dae4fab13c53af0c54fba09e6ab28ff9565a",
-    "x86_64-unknown-linux-musl": "62ab791f5586c16b3d70f49f17810d32e89a0c663cba7151a4427f6ac6c9cc56"
+    "aarch64-unknown-linux-musl": "fe70589d8499453c9834b66aedfd9471b64a4bc93bee674ab6c04b584dfa60ba",
+    "x86_64-unknown-linux-musl": "8f034d4167a3f6e67b9ebab8fc2ebba0d928445169f13afe633b3562723f29b6"
   }
 }

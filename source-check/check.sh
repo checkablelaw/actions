@@ -56,6 +56,8 @@ for at in "${!paths[@]}"; do
   [ "${found[$at]:-}" = "${blobs[$at]}" ] || fail "${paths[$at]} isn't the file in commit $commit"
 done
 [ -f "$source/Source.toml" ] || fail "The commit has no Source.toml in its root"
+"$here/core.sh" "$source" "$commit" > "$room/core" || { cat "$room/core"; exit 1; }
+cmp -s "$source/Source.lock" "$release/Source.lock" || fail "The release doesn't match the committed Source.lock"
 
 mkdir "$room/source"
 # Without .git, because Git can still be tidying it up in the background.
@@ -70,6 +72,16 @@ run() {
   # from a place where it can't change the core, the package or this log.
   (cd "$room/source" && CHECKABLE_RUN_WITH=$room/apart "$check" source "$@" --cache "$room/cache") \
     > "$room/log" 2> "$room/said" || code=$?
+  if [[ $1 == build || $1 == restore ]]; then
+    mv "$room/log" "$room/reply"
+    if ! jq -ers --argjson code "$code" 'select(length == 1) | .[0] |
+      (if $code == 2 and .text == null then .error else .text end) | strings' "$room/reply" > "$room/log"; then
+      muted "$room/reply"
+      muted "$room/said"
+      why="check source $1 gave no structured report"
+      return 1
+    fi
+  fi
   cat "$room/said" >> "$room/log"
   muted "$room/log"
   case $code in
@@ -86,128 +98,60 @@ run install --from "$release" || fail "$why"
 # The core reads the TOML, so that nothing here can take a key for another one.
 run manifest || fail "$why"
 grep -m 1 '^{' "$room/log" > "$room/manifest"
-jq -e '.format == 1 and (.packages | length > 0)' "$room/manifest" > /dev/null || fail "check source manifest gave no packages"
-mapfile -t folders < <(jq -r '.packages[].path' "$room/manifest")
-workspace=$(jq -r .workspace "$room/manifest")
+"$HOME/.cargo/bin/cargo" +1.88.0 build --quiet --locked --manifest-path "$here/workflow-cli/Cargo.toml" \
+  --target-dir "$here/../target" --bin evidence || fail "Couldn't build the Source check helper"
+evidence=$here/../target/debug/evidence
+
+# Hash the commit, not files a build can change.
+for at in "${!paths[@]}"; do
+  sum=$(git -C "$source" cat-file blob "${blobs[$at]}" | sha256sum | cut -d ' ' -f 1)
+  printf '%s  %s\n' "$sum" "${paths[$at]}"
+done > "$room/files"
+"$evidence" plan "$room" "$(sed -n 's/^version=//p' "$room/core")" "$programs" > "$room/plan" || fail "Invalid Source package plan"
+mapfile -t folders < <(jq -r '.packages[].folder' "$room/plan")
 
 warn() { echo "::warning title=Source check::$(escape "$1")"; }
-inside() { [[ $2 == . || $1 == "$2"/* ]]; }
-for path in "${paths[@]}"; do
-  [ "${path##*/}" = Source.toml ] && [ "$path" != Source.toml ] || continue
-  for folder in "${folders[@]}"; do [ "$path" != "$folder/Source.toml" ] || continue 2; done
+while IFS= read -r path; do
   warn "$path belongs to no package of the Source.toml in the root, so nothing checked it"
-done
+done < <(jq -r '.unlisted[]' "$room/plan")
 
-# Of the commit itself, because the folder can change during a run.
-sums=()
-for blob in "${blobs[@]}"; do
-  sums+=("$(git -C "$source" cat-file blob "$blob" | sha256sum | cut -d ' ' -f 1)")
-done
-
-# Every file of the commit that a reader of this package could read or be, so not only the crate it's built from.
-# A described reader is the core and Source.toml, so the package's own inputs and cases and the other members don't count.
-# A program can be anywhere and read anything, so then every file counts.
-reader_hash() {
-  local at path other described
-  described=$(jq --arg path "$1" '.packages[] | select(.path == $path) | .programs == []' "$room/manifest")
-  for at in "${!paths[@]}"; do
-    path=${paths[$at]}
-    if [ "$described" != true ]; then
-      :
-    elif inside "$path" "$1"; then
-      local own=${path#"$1"/}
-      [[ $own != inputs/* && $own != tests/* ]] || continue
-    else
-      for other in "${folders[@]}"; do ! inside "$path" "$other" || continue 2; done
-    fi
-    printf '%s  %s\n' "${sums[$at]}" "$path"
-  done | sha256sum | cut -d ' ' -f 1
-}
-
-# One package, in $folder: its pin in $pin and its warnings, or the reason in $why.
 package() {
-  local own='.packages[] | select(.path == $path)'
-  if [ "$(jq --arg path "$folder" "$own | .programs | length" "$room/manifest")" != 0 ]; then
-    if [ -z "$programs" ]; then
-      why="this check only accepts readers that Source.toml describes, not one in [reader.programs]"
-      return 1
-    fi
-    if [ "$(jq --arg path "$folder" "[$own | .programs[] | select(.use == \"inputs\")] | length" "$room/manifest")" = 0 ]; then
-      why="a Source that reads with a program also needs a program for inputs, to check its files against the publisher"
-      return 1
-    fi
+  [ -z "$why" ] || return 1
+  if [ "$restore" = true ]; then
+    run restore --fetch --package "$folder" --json || return 1
   fi
   # `check source test` would only check the same files again: a build starts with that.
-  run build "$room/package$at" --package "$folder" || return 1
+  run build "$room/package$at" --package "$folder" --json || return 1
   # The tool puts the package of a workspace in a folder with its path.
-  if [ ! -f "$built/source.json" ]; then
+  if [ ! -f "$room/package$at/$folder/source.json" ]; then
     why="check source build gave no source.json"
     return 1
   fi
-  mapfile -t warnings < <(LC_ALL=C grep -aE '^(no ground for the rights|no check of its own|own check, not reviewed)' "$room/log" || true)
-  pin=$(sha256sum < "$built/source.json" | cut -d ' ' -f 1)
 }
 
-passed=() failures=0
-: > "$room/packages"
 for at in "${!folders[@]}"; do
-  folder=${folders[$at]} pin='' warnings=() where=''
-  built=$room/package$at/$folder
+  folder=${folders[$at]} where=''
+  why=$(jq -r ".packages[$at].refusal // empty" "$room/plan")
+  restore=$(jq -r ".packages[$at].restore" "$room/plan")
   [ "$folder" = . ] || where="$folder: "
   # A package that fails doesn't stop the others, so that each has a result of its own.
   if package; then
-    own=$(jq -c '{jurisdiction, name: .package.name, version: .package.version}' "$built/source.json")
-    passed+=("$(jq -r '"\(.jurisdiction)-\(.name)@\(.version)"' <<< "$own") sha256:$pin")
-    for line in "${warnings[@]}"; do warn "$where${line//$'\t'/: }"; done
+    mv "$room/reply" "$room/reply$at"
   else
-    failures=$((failures + 1))
+    : > "$room/failed$at"
     echo "::error title=Source check::$(escape "$where$why")"
-    own=$(jq -c --arg path "$folder" '.packages[] | select(.path == $path) | {jurisdiction, name, version}' "$room/manifest")
   fi
-  jq -n --arg folder "$folder" --argjson package "$own" --arg pin "$pin" --arg reader "$(reader_hash "$folder")" \
-    --arg warnings "$(printf '%s\n' "${warnings[@]%%$'\t'*}")" '{
-      folder: $folder,
-      package: $package,
-      result: (if $pin == "" then "failed" else "passed" end),
-      manifest_sha256: (if $pin == "" then null else $pin end),
-      reader_sha256: $reader,
-      warnings: ($warnings | split("\n") | map(select(. != "")))
-    }' >> "$room/packages"
 done
 
-about=(--arg commit "$commit" --arg core "$core" --arg repository "${GITHUB_REPOSITORY:-}" --arg workflow "${WORKFLOW_SHA:-}")
-if [ "$workspace" = true ]; then
-  # One file for all of them, named by its own digest, so that nobody can put together results of different runs.
-  jq -s --arg tree "$(git -C "$source" rev-parse "$commit^{tree}")" --arg run "${GITHUB_RUN_ID:-}" \
-    --arg attempt "${GITHUB_RUN_ATTEMPT:-}" "${about[@]}" '{
-      format: "checkablelaw.source-check-workspace/1",
-      result: (if all(.[]; .result == "passed") then "passed" else "failed" end),
-      source: {repository: $repository, commit: $commit, tree: $tree},
-      core: $core,
-      workflow: $workflow,
-      run: {id: $run, attempt: $attempt},
-      packages: .
-    }' "$room/packages" > "$room/result"
-  kind=source-check-workspace
-  [ "$failures" = 0 ] || kind=source-check-failed
-  cp "$room/result" "$results/$kind.$core.$(sha256sum "$room/result" | cut -d ' ' -f 1).json"
-elif [ "$failures" = 0 ]; then
-  jq "${about[@]}" '{
-      format: "checkablelaw.source-check/1",
-      source: {repository: $repository, commit: $commit, folder: .folder},
-      package: .package,
-      manifest_sha256: .manifest_sha256,
-      core: $core,
-      warnings: .warnings,
-      workflow: $workflow
-    }' "$room/packages" > "$results/source-check.$core.$pin.json"
-fi
-
-for line in "${passed[@]}"; do
+tree=$(git -C "$source" rev-parse "$commit^{tree}")
+"$evidence" finish "$room" "$results" "$commit" "$core" "$tree" > "$room/result" || fail "Couldn't assemble Source check evidence"
+failures=$(jq -r .failures "$room/result")
+while IFS= read -r line; do warn "$line"; done < <(jq -r '.annotations[]' "$room/result")
+while IFS= read -r -d '' line; do
   [ "$failures" != 0 ] || echo "::notice title=Source package::$(escape "$line")"
   # shellcheck disable=SC2016
   printf 'Passed: `%s`\n\n' "$(printf '%s' "$line" | tr -d '`' | tr '[:cntrl:]' ' ')" >> "$summary"
-done
+done < <(jq -j '.passed[] | ., "\u0000"' "$room/result")
 # shellcheck disable=SC2016
 printf 'Commit `%s`, source-core `%s`.\n' "$commit" "$core" >> "$summary"
 [ "$failures" = 0 ] || fail "$failures of ${#folders[@]} packages failed, so this commit didn't pass"
