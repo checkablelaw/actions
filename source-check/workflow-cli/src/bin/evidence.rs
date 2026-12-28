@@ -40,7 +40,26 @@ struct Report {
     warnings: Vec<Warning>,
 }
 
-fn plan(manifest: &Manifest, files: &str, version: &str, allow_programs: bool) -> Result<Value> {
+fn supports_restore(help: &str) -> Result<bool> {
+    let has = |name| {
+        help.lines()
+            .any(|line| line.split_whitespace().next() == Some(name))
+    };
+    if !has("build-package") {
+        return Err("unrecognised source-core commands".into());
+    }
+    match (
+        has("restore-plan"),
+        has("restore-check"),
+        has("restore-verify"),
+    ) {
+        (true, true, true) => Ok(true),
+        (false, false, false) => Ok(false),
+        _ => Err("incomplete source-core restore commands".into()),
+    }
+}
+
+fn plan(manifest: &Manifest, files: &str, restore: bool, allow_programs: bool) -> Result<Value> {
     let members = &manifest.packages;
     if manifest.format != 1 || members.is_empty() || (!manifest.workspace && members.len() != 1) {
         return Err("invalid package list".into());
@@ -93,7 +112,7 @@ fn plan(manifest: &Manifest, files: &str, version: &str, allow_programs: bool) -
             "folder": m.path,
             "reader_sha256": m.reader_sha256.as_ref().filter(|_| m.programs.is_empty() && m.reader.as_deref() == Some("described")).cloned().unwrap_or_else(||format!("{:x}", hash.finalize())),
             "refusal": refusal,
-            "restore": m.programs.is_empty() && version == "0.20.0-datasets.4"
+            "restore": m.programs.is_empty() && restore
         })
     }).collect();
     Ok(json!({"packages":packages,"unlisted":unlisted}))
@@ -236,8 +255,8 @@ fn main() -> Result<()> {
         "plan" => plan(
             &manifest,
             &fs::read_to_string(room.join("files"))?,
-            &args[2],
-            args[3] == "yes",
+            supports_restore(&fs::read_to_string(room.join("commands"))?)?,
+            args[2] == "yes",
         )?,
         "finish" => finish(
             room,
@@ -282,15 +301,23 @@ fn advice_uses_codes_and_keeps_each_explanation_together() {
 }
 
 #[test]
+fn restore_needs_all_three_commands() {
+    let old = "  build-package <empty-folder>";
+    assert!(!supports_restore(old).unwrap());
+    let partial = format!("{old}\n  restore-plan --json\n  restore-verify --id <path>");
+    assert!(supports_restore(&partial).is_err());
+    assert!(supports_restore(&format!("{partial}\n  restore-check")).unwrap());
+    assert!(supports_restore("").is_err());
+}
+
+#[test]
 fn described_datasets_use_the_resolved_digest_only_without_programs() {
     let hash = "a".repeat(64);
     let mut manifest: Manifest = serde_json::from_value(json!({"format":1,"workspace":true,"packages":[{
         "path":"datasets/a", "dataset":"a", "programs":[],"reader":"described", "reader_sha256":hash,
         "name":"a","jurisdiction":"xx","version":"0.1.0"
     }]})).unwrap();
-    let run = |m: &Manifest, files| {
-        plan(m, files, "0.20.0-datasets.4", true).unwrap()["packages"][0].clone()
-    };
+    let run = |m: &Manifest, files| plan(m, files, true, true).unwrap()["packages"][0].clone();
     let changed = "1  datasets/b/Dataset.toml";
     assert_eq!(run(&manifest, changed)["reader_sha256"], hash);
     assert_eq!(run(&manifest, changed)["restore"], true);
@@ -309,5 +336,5 @@ fn empty_workspace_cannot_pass() {
         workspace: true,
         packages: vec![],
     };
-    assert!(plan(&empty, "", "0.19.0", false).is_err());
+    assert!(plan(&empty, "", false, false).is_err());
 }

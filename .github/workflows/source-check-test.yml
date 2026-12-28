@@ -23,7 +23,7 @@ jobs:
       - name: Read the source-core under test
         id: core
         run: |
-          lock=check/source-check/cores/0.20.0-datasets.4.lock
+          lock=check/source-check/cores/0.20.0-article-span.2.lock
           echo "lock=$lock" >> "$GITHUB_OUTPUT"
           grep -E '^commit = "[0-9a-f]{40}"$' "$lock" | sed 's/ = "/=/; s/"$//' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -95,6 +95,8 @@ run() {
 
 folder=.
 run install --from "$release" || fail "$why"
+digest=$(sed -n 's/^x86_64-unknown-linux-musl = "\([0-9a-f]\{64\}\)"$/\1/p' "$release/Source.lock")
+"$room/cache/source-core/$digest" --help > "$room/commands" || fail "Couldn't read the installed core's commands"
 # The core reads the TOML, so that nothing here can take a key for another one.
 run manifest || fail "$why"
 grep -m 1 '^{' "$room/log" > "$room/manifest"
@@ -107,7 +109,7 @@ for at in "${!paths[@]}"; do
   sum=$(git -C "$source" cat-file blob "${blobs[$at]}" | sha256sum | cut -d ' ' -f 1)
   printf '%s  %s\n' "$sum" "${paths[$at]}"
 done > "$room/files"
-"$evidence" plan "$room" "$(sed -n 's/^version=//p' "$room/core")" "$programs" > "$room/plan" || fail "Invalid Source package plan"
+"$evidence" plan "$room" "$programs" > "$room/plan" || fail "Invalid Source package plan"
 mapfile -t folders < <(jq -r '.packages[].folder' "$room/plan")
 
 warn() { echo "::warning title=Source check::$(escape "$1")"; }

@@ -63,7 +63,7 @@ fi
 pdf=inputs/EX-LANTERN/EX-LANTERN_2023-01-01.pdf
 "$work/helper" commands "$work/good.log" | grep -F "warning ::warning title=Source check::edition_not_read: EX-LANTERN 2023-01-01: $pdf:" ||
   { failed=1; echo 'WRONG unread edition annotation'; }
-if cmp -s "$release/Source.lock" "$here/cores/0.20.0-datasets.4.lock"; then
+if ! cmp -s "$release/Source.lock" "$here/cores/0.19.0.lock"; then
   xml=inputs/EX-LANTERN/EX-LANTERN_2024-01-01.xml
   try missing-xml fail 'unsupported publisher URL' "rm $xml"
   "$work/helper" commands "$work/missing-xml.log" | grep -Fx "error ::error title=Source check::check source restore couldn't run: $xml: unsupported publisher URL" ||
@@ -289,6 +289,7 @@ cp -r "$original" "$here"
 mkdir "$release"
 cat > "$release/source-core-0-x86_64-unknown-linux-musl" <<'E'
 #!/bin/bash
+if [ "$1" = --help ]; then echo '  build-package <empty-folder>'; exit; fi
 forged='::notice title=Source package::nl-forged@9.9.9 sha256:0\n::error::forged\n::stop-commands::forged\n::forged::\nx ##[error]forged\n'
 if [ "$1" = manifest ]; then
   # shellcheck disable=SC2059
@@ -308,6 +309,7 @@ try forged-lines pass '::notice title=Source package::xx-a%250Ab%0A::error::forg
 # A file that changes while the check runs. The evidence is about the commit.
 cat > "$release/source-core-0-x86_64-unknown-linux-musl" <<E
 #!/bin/bash
+if [ "\$1" = --help ]; then echo '  build-package <empty-folder>'; exit; fi
 if [ "\$1" = manifest ]; then
   echo changed > '$work/file-changes/shared'
   printf '{"format": 1, "workspace": true, "packages": [{"path": "a", "jurisdiction": "xx", "name": "a", "version": "1", "reader": "described", "programs": []}]}\n'

@@ -1,0 +1,9 @@
+format = 1
+
+[source-core]
+version = "0.20.0-article-span.2"
+commit = "0fc2159b4f9d42dae55cd3d3933489531cc180a2"
+
+[source-core.sha256]
+aarch64-unknown-linux-musl = "1f21140881dc100ba7548861616635d99cfaf57cb1c6773b12c3c9fde6651592"
+x86_64-unknown-linux-musl = "adeab39539717979a65989b97dd14a0665f3a97d0f53a80d925dd757f3750b75"
