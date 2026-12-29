@@ -3,6 +3,9 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{env, error::Error, fs, path::Path};
 
+#[path = "../originals.rs"]
+mod originals;
+
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 #[derive(Deserialize)]
@@ -16,6 +19,7 @@ struct Manifest {
 struct Member {
     path: String,
     programs: Vec<Value>,
+    profile: Option<String>,
     reader: Option<String>,
     reader_sha256: Option<String>,
     #[serde(flatten)]
@@ -110,6 +114,7 @@ fn plan(manifest: &Manifest, files: &str, restore: bool, allow_programs: bool) -
             else { None };
         json!({
             "folder": m.path,
+            "relation": m.profile.as_deref() == Some("relation") && m.reader.as_deref() == Some("described"),
             "reader_sha256": m.reader_sha256.as_ref().filter(|_| m.programs.is_empty() && m.reader.as_deref() == Some("described")).cloned().unwrap_or_else(||format!("{:x}", hash.finalize())),
             "refusal": refusal,
             "restore": m.programs.is_empty() && restore
@@ -252,12 +257,16 @@ fn main() -> Result<()> {
     let room = Path::new(&args[1]);
     let manifest = serde_json::from_slice(&fs::read(room.join("manifest"))?)?;
     let output = match args[0].as_str() {
-        "plan" => plan(
-            &manifest,
-            &fs::read_to_string(room.join("files"))?,
-            supports_restore(&fs::read_to_string(room.join("commands"))?)?,
-            args[2] == "yes",
+        "plan" => originals::attach(
+            room,
+            plan(
+                &manifest,
+                &fs::read_to_string(room.join("files"))?,
+                supports_restore(&fs::read_to_string(room.join("commands"))?)?,
+                args[2] == "yes",
+            )?,
         )?,
+        "archive" => return originals::stage(room, args[2].parse()?),
         "finish" => finish(
             room,
             manifest,
@@ -266,7 +275,7 @@ fn main() -> Result<()> {
             &args[4],
             &args[5],
         )?,
-        _ => return Err("expected plan or finish".into()),
+        _ => return Err("expected plan, archive or finish".into()),
     };
     println!("{output}");
     Ok(())

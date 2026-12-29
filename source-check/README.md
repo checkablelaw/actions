@@ -48,6 +48,32 @@ With `0.20.0-datasets.4`, the workflow runs `check source restore --fetch` befor
 
 Your machine needs a binary that `Source.lock` names. For now those are for Linux only, so `check source install` stops on a Mac.
 
+## Restore originals from a release
+
+If the publisher no longer serves the files you used, attach the complete package to a public GitHub release in the same repository. Keep `retrieval.toml` in Git. With `0.20.0-relations-archive.1` you can omit `retrieved_at` when you don't know it.
+
+Commit `Originals.toml` at the repository root. Add one entry per archived package. Replace the example URL, byte count and SHA-256 with those of the compressed file. Use `.` for a single package at the root.
+
+```toml
+format = 1
+
+[[archives]]
+package = "datasets/examplia"
+url = "https://github.com/example/source/releases/download/v1/examplia.tar.gz"
+bytes = 12345
+sha256 = "<64 lowercase hexadecimal digits>"
+```
+
+Run `tar --format=ustar -czf examplia.tar.gz -C <package-folder> inputs editions source.json` to put the files at the archive root. Use regular files only. The check rejects extended headers, including PAX records and GNU long names. If a path doesn't fit in a ustar header, shorten it before building the package.
+
+For a WTI relation dataset with a described reader, replace `editions` with `records.json`. Include the `.WTI` files under `inputs/`. If they came from ZIP files, record the ZIP addresses and dates in `PROVENANCE.md`. Keep each member's byte count and SHA-256 in `retrieval.toml`. Leave out the member's URL and download time if you never downloaded it separately. The check rebuilds `records.json` from the originals and compares it byte for byte.
+
+The archive limits are 512 MiB compressed, 2 GiB uncompressed and 100,000 entries. The CLI restores at most 128 missing files totalling 512 MiB per package in one run.
+
+The workflow checks the archive before opening it. `check source restore --from-package` checks missing originals against the committed records. The rebuilt package must match every file in the archive. A failed archive check stops that package. Only packages without an entry use the usual publisher download.
+
+To test locally with `check.sh`, set `SOURCE_CHECK_ARCHIVES` to a directory containing each archive under its SHA-256, without an extension. Set `GITHUB_REPOSITORY` to the owner and repository in the URL, for example `example/source`.
+
 ## Readers of your own
 
 Describe the reader in `Source.toml` or put the whole `[reader]` table in each `Dataset.toml`. The workflow refuses `[reader.programs]`, so it can't check a relation that needs a program.

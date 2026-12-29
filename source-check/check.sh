@@ -119,7 +119,13 @@ done < <(jq -r '.unlisted[]' "$room/plan")
 
 package() {
   [ -z "$why" ] || return 1
-  if [ "$restore" = true ]; then
+  if jq -e ".packages[$at].archive" "$room/plan" > /dev/null; then
+    if ! "$evidence" archive "$room" "$at"; then
+      why="Couldn't verify the archive in Originals.toml"
+      return 1
+    fi
+    run restore --from-package "$room/archive$at" --package "$folder" --json || return 1
+  elif [ "$restore" = true ]; then
     run restore --fetch --package "$folder" --json || return 1
   fi
   # `check source test` would only check the same files again: a build starts with that.
@@ -127,6 +133,10 @@ package() {
   # The tool puts the package of a workspace in a folder with its path.
   if [ ! -f "$room/package$at/$folder/source.json" ]; then
     why="check source build gave no source.json"
+    return 1
+  fi
+  if [ -d "$room/archive$at" ] && ! diff -qr "$room/archive$at" "$room/package$at/$folder" > "$room/diff"; then
+    why="The rebuilt package differs from the archive in Originals.toml"
     return 1
   fi
 }

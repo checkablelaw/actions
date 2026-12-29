@@ -68,6 +68,26 @@ if ! cmp -s "$release/Source.lock" "$here/cores/0.19.0.lock"; then
   try missing-xml fail 'unsupported publisher URL' "rm $xml"
   "$work/helper" commands "$work/missing-xml.log" | grep -Fx "error ::error title=Source check::check source restore couldn't run: $xml: unsupported publisher URL" ||
     { failed=1; echo 'WRONG restore annotation'; }
+  (cd "$work/good" && "$check" source install --from "$release" --cache "$work/cache" &&
+    "$check" source build "$work/package" --cache "$work/cache") > "$work/build.log"
+  export SOURCE_CHECK_ARCHIVES=$work/archives
+  mkdir "$SOURCE_CHECK_ARCHIVES"
+  tar -czf "$work/package.tar.gz" -C "$work/package" inputs editions source.json
+  hash=$(sha256sum "$work/package.tar.gz" | cut -d ' ' -f 1)
+  mv "$work/package.tar.gz" "$SOURCE_CHECK_ARCHIVES/$hash"
+  cat > "$work/Originals.toml" <<EOF
+format = 1
+[[archives]]
+package = "."
+url = "https://github.com/example/source/releases/download/v1/examplia.tar.gz"
+bytes = $(stat -c%s "$SOURCE_CHECK_ARCHIVES/$hash")
+sha256 = "$hash"
+EOF
+  try archived pass "$(pin good)" 'cp "$work/Originals.toml" .; rm "$xml"'
+  try other-repo fail 'Invalid Source package plan' 'swap "$work/Originals.toml" example/source other/source; cp "$work/Originals.toml" .'
+  printf X | dd of="$SOURCE_CHECK_ARCHIVES/$hash" conv=notrunc status=none
+  try changed-archive fail 'SHA-256 differs' 'cp "$work/archived/Originals.toml" .; rm "$xml"'
+  unset SOURCE_CHECK_ARCHIVES
 fi
 real_check=$check
 check=$work/exit-two-cli

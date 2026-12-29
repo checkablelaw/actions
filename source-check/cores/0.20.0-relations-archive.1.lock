@@ -1,0 +1,9 @@
+format = 1
+
+[source-core]
+version = "0.20.0-relations-archive.1"
+commit = "922e4495121109556678be5a0459eaa785d89b58"
+
+[source-core.sha256]
+aarch64-unknown-linux-musl = "d2b78cd1dd4ca01441d0fbb03cd02e85ea082b2cc93582229a63340a15795583"
+x86_64-unknown-linux-musl = "7849b1dce3ff04dda49cb3ede8eda721a789008e6aafa72d37f73b663ba94bad"
